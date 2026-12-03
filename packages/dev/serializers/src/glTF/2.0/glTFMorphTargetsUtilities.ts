@@ -23,7 +23,7 @@ export function BuildMorphTargetBuffers(
     mesh: AbstractMesh,
     bufferManager: BufferManager,
     bufferViews: IBufferView[],
-    accessors: IAccessor[],
+    addAccessor: (accessor: IAccessor) => number,
     convertToRightHanded: boolean
 ): IMorphTargetData {
     const result: IMorphTargetData = {
@@ -76,8 +76,7 @@ export function BuildMorphTargetBuffers(
 
             const bufferView = bufferManager.createBufferView(positionData, floatSize * 3);
             const accessor = bufferManager.createAccessor(bufferView, AccessorType.VEC3, AccessorComponentType.FLOAT, morphPositions.length / 3, 0, { min, max });
-            accessors.push(accessor);
-            result.attributes["POSITION"] = accessors.length - 1;
+            result.attributes["POSITION"] = addAccessor(accessor);
         } else {
             Tools.Warn(`Morph target positions for mesh ${mesh.name} were not exported. Mesh does not have position vertex data`);
         }
@@ -103,8 +102,7 @@ export function BuildMorphTargetBuffers(
 
             const bufferView = bufferManager.createBufferView(normalData, floatSize * 3);
             const accessor = bufferManager.createAccessor(bufferView, AccessorType.VEC3, AccessorComponentType.FLOAT, morphNormals.length / 3, 0);
-            accessors.push(accessor);
-            result.attributes["NORMAL"] = accessors.length - 1;
+            result.attributes["NORMAL"] = addAccessor(accessor);
         } else {
             Tools.Warn(`Morph target normals for mesh ${mesh.name} were not exported. Mesh does not have normals vertex data`);
         }
@@ -134,8 +132,7 @@ export function BuildMorphTargetBuffers(
             }
             const bufferView = bufferManager.createBufferView(tangentData, floatSize * 3);
             const accessor = bufferManager.createAccessor(bufferView, AccessorType.VEC3, AccessorComponentType.FLOAT, vertexCount, 0);
-            accessors.push(accessor);
-            result.attributes["TANGENT"] = accessors.length - 1;
+            result.attributes["TANGENT"] = addAccessor(accessor);
         } else {
             Tools.Warn(`Morph target tangents for mesh ${mesh.name} were not exported. Mesh does not have tangents vertex data`);
         }
@@ -177,8 +174,7 @@ export function BuildMorphTargetBuffers(
             }
             const bufferView = bufferManager.createBufferView(colorData, floatSize * componentSize);
             const accessor = bufferManager.createAccessor(bufferView, componentSize === 3 ? AccessorType.VEC3 : AccessorType.VEC4, AccessorComponentType.FLOAT, vertexCount, 0);
-            accessors.push(accessor);
-            result.attributes["COLOR_0"] = accessors.length - 1;
+            result.attributes["COLOR_0"] = addAccessor(accessor);
         } else {
             Tools.Warn(`Morph target colors for mesh ${mesh.name} were not exported. Mesh does not have colors vertex data`);
         }

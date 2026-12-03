@@ -139,10 +139,7 @@ export class KHR_materials_specular implements IGLTFExporterExtensionV2 {
                 };
 
                 specularInfo.extensions!["EXT_materials_specular_edge_color"] = specularEdgeColorInfo;
-                this._exporter._glTF.extensionsUsed ||= [];
-                if (this._exporter._glTF.extensionsUsed.indexOf("EXT_materials_specular_edge_color") === -1) {
-                    this._exporter._glTF.extensionsUsed.push("EXT_materials_specular_edge_color");
-                }
+                this._exporter._addExtensionUsed("EXT_materials_specular_edge_color");
 
                 if (specularWeightTexture || specularColorTexture) {
                     this._exporter._materialNeedsUVsSet.add(babylonMaterial);

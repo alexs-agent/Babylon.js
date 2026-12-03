@@ -235,8 +235,6 @@ export class _GLTFAnimation {
      * @param nodeMap
      * @param nodes
      * @param bufferManager
-     * @param bufferViews
-     * @param addAccessor adds an accessor to the glTF document and returns its index
      * @param animationSampleRate
      * @param useRightHanded
      * @param shouldExportAnimation
@@ -248,8 +246,6 @@ export class _GLTFAnimation {
         nodeMap: Map<Node, number>,
         nodes: INode[],
         bufferManager: BufferManager,
-        bufferViews: IBufferView[],
-        addAccessor: (accessor: IAccessor) => number,
         animationSampleRate: number,
         useRightHanded: boolean,
         shouldExportAnimation?: (animation: Animation) => boolean
@@ -277,8 +273,6 @@ export class _GLTFAnimation {
                             animationInfo.animationChannelTargetPath,
                             nodeMap,
                             bufferManager,
-                            bufferViews,
-                            addAccessor,
                             animationInfo.useQuaternion,
                             animationSampleRate,
                             useRightHanded
@@ -301,8 +295,6 @@ export class _GLTFAnimation {
      * @param nodeMap
      * @param nodes
      * @param bufferManager
-     * @param bufferViews
-     * @param addAccessor adds an accessor to the glTF document and returns its index
      * @param animationSampleRate
      * @param useRightHanded
      * @param shouldExportAnimation
@@ -314,8 +306,6 @@ export class _GLTFAnimation {
         nodeMap: Map<Node, number>,
         nodes: INode[],
         bufferManager: BufferManager,
-        bufferViews: IBufferView[],
-        addAccessor: (accessor: IAccessor) => number,
         animationSampleRate: number,
         useRightHanded: boolean,
         shouldExportAnimation?: (animation: Animation) => boolean
@@ -368,8 +358,6 @@ export class _GLTFAnimation {
                                 animationInfo.animationChannelTargetPath,
                                 nodeMap,
                                 bufferManager,
-                                bufferViews,
-                                addAccessor,
                                 animationInfo.useQuaternion,
                                 animationSampleRate,
                                 useRightHanded,
@@ -393,8 +381,6 @@ export class _GLTFAnimation {
      * @param nodeMap
      * @param nodes
      * @param bufferManager
-     * @param bufferViews
-     * @param addAccessor adds an accessor to the glTF document and returns its index
      * @param animationSampleRate
      * @param leftHandedNodes nodes that require right-handed conversion
      * @param shouldExportAnimation optional animation filter
@@ -405,8 +391,6 @@ export class _GLTFAnimation {
         addAnimation: (animation: IAnimation) => number,
         nodeMap: Map<Node, number>,
         bufferManager: BufferManager,
-        bufferViews: IBufferView[],
-        addAccessor: (accessor: IAccessor) => number,
         animationSampleRate: number,
         leftHandedNodes: Set<Node>,
         shouldExportAnimation?: (animation: Animation) => boolean,
@@ -449,8 +433,6 @@ export class _GLTFAnimation {
                                     animationInfo.animationChannelTargetPath,
                                     nodeMap,
                                     bufferManager,
-                                    bufferViews,
-                                    addAccessor,
                                     animationInfo.useQuaternion,
                                     animationSampleRate,
                                     convertToRightHanded
@@ -546,8 +528,6 @@ export class _GLTFAnimation {
                             animationInfo.animationChannelTargetPath,
                             nodeMap,
                             bufferManager,
-                            bufferViews,
-                            addAccessor,
                             animationInfo.useQuaternion,
                             animationSampleRate,
                             false,
@@ -572,8 +552,6 @@ export class _GLTFAnimation {
         animationChannelTargetPath: AnimationChannelTargetPath,
         nodeMap: Map<Node, number>,
         bufferManager: BufferManager,
-        bufferViews: IBufferView[],
-        addAccessor: (accessor: IAccessor) => number,
         useQuaternion: boolean,
         animationSampleRate: number,
         convertToRightHanded: boolean,
@@ -616,7 +594,7 @@ export class _GLTFAnimation {
                 min: [animationData.inputsMin],
                 max: [animationData.inputsMax],
             });
-            keyframeAccessorIndex = addAccessor(accessor);
+            keyframeAccessorIndex = bufferManager.addAccessor(accessor);
 
             // Perform conversions on keyed values while also building their buffer.
             const rotationQuaternion = new Quaternion();
@@ -661,7 +639,7 @@ export class _GLTFAnimation {
             // Create buffer view and accessor for keyed values.
             bufferView = bufferManager.createBufferView(outputData);
             accessor = bufferManager.createAccessor(bufferView, dataAccessorType, AccessorComponentType.FLOAT, animationData.outputs.length);
-            dataAccessorIndex = addAccessor(accessor);
+            dataAccessorIndex = bufferManager.addAccessor(accessor);
 
             // create sampler
             animationSampler = {

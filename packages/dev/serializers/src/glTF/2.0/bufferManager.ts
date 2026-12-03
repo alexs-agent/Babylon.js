@@ -24,6 +24,11 @@ function GetHighestByteAlignment(byteLength: number): number {
  */
 export class BufferManager {
     /**
+     * The accessors of the glTF document, in index order
+     */
+    public readonly accessors: IAccessor[] = [];
+
+    /**
      * Maps a bufferView to its data
      */
     private _bufferViewToData: Map<IBufferView, TypedArrayForglTF> = new Map<IBufferView, TypedArrayForglTF>();
@@ -124,6 +129,15 @@ export class BufferManager {
         this.setBufferView(accessor, bufferView);
         this._accessorToBufferView.set(accessor, bufferView);
         return accessor;
+    }
+
+    /**
+     * Adds an accessor to the glTF document
+     * @param accessor The accessor, usually from createAccessor
+     * @returns the index of the accessor in the document
+     */
+    public addAccessor(accessor: IAccessor): number {
+        return this.accessors.push(accessor) - 1;
     }
 
     /**

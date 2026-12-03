@@ -1,6 +1,5 @@
 import {
     type IBufferView,
-    type IAccessor,
     type INode,
     type IScene,
     type IMesh,
@@ -229,7 +228,6 @@ export class GLTFExporter {
     };
 
     public readonly _animations: IAnimation[] = [];
-    public readonly _accessors: IAccessor[] = [];
     public readonly _bufferViews: IBufferView[] = [];
     public readonly _cameras: ICamera[] = [];
     public readonly _images: IImage[] = [];
@@ -374,7 +372,7 @@ export class GLTFExporter {
             const extension = this._extensions[name];
 
             if (extension.postExportMeshPrimitive) {
-                extension.postExportMeshPrimitive(primitive, this._bufferManager, this._accessors);
+                extension.postExportMeshPrimitive(primitive, this._bufferManager, this._bufferManager.accessors);
             }
         }
     }
@@ -516,8 +514,8 @@ export class GLTFExporter {
         if (this._bufferViews && this._bufferViews.length) {
             this._glTF.bufferViews = this._bufferViews;
         }
-        if (this._accessors && this._accessors.length) {
-            this._glTF.accessors = this._accessors;
+        if (this._bufferManager.accessors.length) {
+            this._glTF.accessors = this._bufferManager.accessors;
         }
         if (this._animations && this._animations.length) {
             this._glTF.animations = this._animations;
@@ -844,7 +842,7 @@ export class GLTFExporter {
                 });
 
                 const bufferView = this._bufferManager.createBufferView(inverseBindMatricesData);
-                skin.inverseBindMatrices = this._addAccessor(
+                skin.inverseBindMatrices = this._bufferManager.addAccessor(
                     this._bufferManager.createAccessor(bufferView, AccessorType.MAT4, AccessorComponentType.FLOAT, inverseBindMatrices.length)
                 );
 
@@ -922,11 +920,9 @@ export class GLTFExporter {
         if (this._babylonScene.animationGroups.length) {
             _GLTFAnimation._CreateNodeAndMorphAnimationFromAnimationGroups(
                 this._babylonScene,
-                (animation) => this._addAnimation(animation),
+                this._addAnimation,
                 this._nodeMap,
                 this._bufferManager,
-                this._bufferViews,
-                (accessor) => this._addAccessor(accessor),
                 this._animationSampleRate,
                 stateLH.getNodesSet(),
                 this._options.shouldExportAnimation,
@@ -936,17 +932,15 @@ export class GLTFExporter {
     }
 
     // Objects enter the document's top-level lists through these helpers. Each returns the new object's index.
-    // Buffer views are the exception: BufferManager.generateBinary adds them in one place when the binary is written.
+    // Accessors and buffer views live in BufferManager: addAccessor adds accessors, and generateBinary adds buffer views.
 
-    /** @internal */
-    public _addAccessor(accessor: IAccessor): number {
-        return this._accessors.push(accessor) - 1;
-    }
-
-    /** @internal */
-    public _addAnimation(animation: IAnimation): number {
+    /**
+     * An arrow function, so the same function can be passed to the animation code as a callback.
+     * @internal
+     */
+    public readonly _addAnimation = (animation: IAnimation): number => {
         return this._animations.push(animation) - 1;
-    }
+    };
 
     /** @internal */
     public _addCamera(camera: ICamera): number {
@@ -1331,14 +1325,7 @@ export class GLTFExporter {
                 continue;
             }
 
-            const glTFMorphTarget = BuildMorphTargetBuffers(
-                morphTarget,
-                meshes[0],
-                this._bufferManager,
-                this._bufferViews,
-                (accessor) => this._addAccessor(accessor),
-                state.convertToRightHanded
-            );
+            const glTFMorphTarget = BuildMorphTargetBuffers(morphTarget, meshes[0], this._bufferManager, state.convertToRightHanded);
 
             for (const mesh of meshes) {
                 state.bindMorphDataToMesh(mesh, glTFMorphTarget);
@@ -1384,8 +1371,6 @@ export class GLTFExporter {
                     this._nodeMap,
                     this._nodes,
                     this._bufferManager,
-                    this._bufferViews,
-                    (accessor) => this._addAccessor(accessor),
                     this._animationSampleRate,
                     state.convertToRightHanded,
                     this._options.shouldExportAnimation
@@ -1398,8 +1383,6 @@ export class GLTFExporter {
                         this._nodeMap,
                         this._nodes,
                         this._bufferManager,
-                        this._bufferViews,
-                        (accessor) => this._addAccessor(accessor),
                         this._animationSampleRate,
                         state.convertToRightHanded,
                         this._options.shouldExportAnimation
@@ -1566,7 +1549,7 @@ export class GLTFExporter {
             if (accessorIndex === undefined) {
                 const bufferView = this._bufferManager.createBufferView(indicesToExport);
                 const componentType = is32Bits ? AccessorComponentType.UNSIGNED_INT : AccessorComponentType.UNSIGNED_SHORT;
-                accessorIndex = this._addAccessor(this._bufferManager.createAccessor(bufferView, AccessorType.SCALAR, componentType, count, 0));
+                accessorIndex = this._bufferManager.addAccessor(this._bufferManager.createAccessor(bufferView, AccessorType.SCALAR, componentType, count, 0));
                 state.setIndicesAccessor(indices, start, count, offset, flip, accessorIndex);
             }
 
@@ -1603,7 +1586,7 @@ export class GLTFExporter {
             const bufferView = isFloatMatricesIndices ? state.getRemappedBufferView(vertexBuffer._buffer, vertexBuffer)! : state.getVertexBufferView(vertexBuffer._buffer)!;
 
             const byteOffset = vertexBuffer.byteOffset + start * vertexBuffer.byteStride;
-            accessorIndex = this._addAccessor(
+            accessorIndex = this._bufferManager.addAccessor(
                 this._bufferManager.createAccessor(
                     bufferView,
                     GetAccessorType(kind, state.hasVertexColorAlpha(vertexBuffer)),

@@ -1,4 +1,4 @@
-import { type IBufferView, type IAccessor, AccessorComponentType, AccessorType } from "babylonjs-gltf2interface";
+import { AccessorComponentType, AccessorType } from "babylonjs-gltf2interface";
 import { type MorphTarget } from "core/Morph/morphTarget";
 import { type BufferManager } from "./bufferManager";
 
@@ -18,14 +18,7 @@ export interface IMorphTargetData {
     name: string;
 }
 
-export function BuildMorphTargetBuffers(
-    morphTarget: MorphTarget,
-    mesh: AbstractMesh,
-    bufferManager: BufferManager,
-    bufferViews: IBufferView[],
-    addAccessor: (accessor: IAccessor) => number,
-    convertToRightHanded: boolean
-): IMorphTargetData {
+export function BuildMorphTargetBuffers(morphTarget: MorphTarget, mesh: AbstractMesh, bufferManager: BufferManager, convertToRightHanded: boolean): IMorphTargetData {
     const result: IMorphTargetData = {
         attributes: {},
         influence: morphTarget.influence,
@@ -76,7 +69,7 @@ export function BuildMorphTargetBuffers(
 
             const bufferView = bufferManager.createBufferView(positionData, floatSize * 3);
             const accessor = bufferManager.createAccessor(bufferView, AccessorType.VEC3, AccessorComponentType.FLOAT, morphPositions.length / 3, 0, { min, max });
-            result.attributes["POSITION"] = addAccessor(accessor);
+            result.attributes["POSITION"] = bufferManager.addAccessor(accessor);
         } else {
             Tools.Warn(`Morph target positions for mesh ${mesh.name} were not exported. Mesh does not have position vertex data`);
         }
@@ -102,7 +95,7 @@ export function BuildMorphTargetBuffers(
 
             const bufferView = bufferManager.createBufferView(normalData, floatSize * 3);
             const accessor = bufferManager.createAccessor(bufferView, AccessorType.VEC3, AccessorComponentType.FLOAT, morphNormals.length / 3, 0);
-            result.attributes["NORMAL"] = addAccessor(accessor);
+            result.attributes["NORMAL"] = bufferManager.addAccessor(accessor);
         } else {
             Tools.Warn(`Morph target normals for mesh ${mesh.name} were not exported. Mesh does not have normals vertex data`);
         }
@@ -132,7 +125,7 @@ export function BuildMorphTargetBuffers(
             }
             const bufferView = bufferManager.createBufferView(tangentData, floatSize * 3);
             const accessor = bufferManager.createAccessor(bufferView, AccessorType.VEC3, AccessorComponentType.FLOAT, vertexCount, 0);
-            result.attributes["TANGENT"] = addAccessor(accessor);
+            result.attributes["TANGENT"] = bufferManager.addAccessor(accessor);
         } else {
             Tools.Warn(`Morph target tangents for mesh ${mesh.name} were not exported. Mesh does not have tangents vertex data`);
         }
@@ -174,7 +167,7 @@ export function BuildMorphTargetBuffers(
             }
             const bufferView = bufferManager.createBufferView(colorData, floatSize * componentSize);
             const accessor = bufferManager.createAccessor(bufferView, componentSize === 3 ? AccessorType.VEC3 : AccessorType.VEC4, AccessorComponentType.FLOAT, vertexCount, 0);
-            result.attributes["COLOR_0"] = addAccessor(accessor);
+            result.attributes["COLOR_0"] = bufferManager.addAccessor(accessor);
         } else {
             Tools.Warn(`Morph target colors for mesh ${mesh.name} were not exported. Mesh does not have colors vertex data`);
         }

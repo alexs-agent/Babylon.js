@@ -172,8 +172,7 @@ export class EXT_mesh_gpu_instancing implements IGLTFExporterExtensionV2 {
 
         // finally build the accessor
         const accessor = bufferManager.createAccessor(bv, type, AccessorComponentType.FLOAT, count);
-        this._exporter._accessors.push(accessor);
-        return this._exporter._accessors.length - 1;
+        return bufferManager.addAccessor(accessor);
     }
 }
 

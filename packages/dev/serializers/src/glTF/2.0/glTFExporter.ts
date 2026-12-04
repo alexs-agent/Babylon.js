@@ -1,6 +1,5 @@
 import {
     type IBufferView,
-    type IAccessor,
     type INode,
     type IScene,
     type IMesh,
@@ -229,8 +228,6 @@ export class GLTFExporter {
     };
 
     public readonly _animations: IAnimation[] = [];
-    public readonly _accessors: IAccessor[] = [];
-    public readonly _bufferViews: IBufferView[] = [];
     public readonly _cameras: ICamera[] = [];
     public readonly _images: IImage[] = [];
     public readonly _materials: IMaterial[] = [];
@@ -374,7 +371,7 @@ export class GLTFExporter {
             const extension = this._extensions[name];
 
             if (extension.postExportMeshPrimitive) {
-                extension.postExportMeshPrimitive(primitive, this._bufferManager, this._accessors);
+                extension.postExportMeshPrimitive(primitive, this._bufferManager);
             }
         }
     }
@@ -402,17 +399,7 @@ export class GLTFExporter {
     private _extensionsOnExporting(): void {
         this._forEachExtensions((extension) => {
             if (extension.wasUsed) {
-                this._glTF.extensionsUsed ||= [];
-                if (this._glTF.extensionsUsed.indexOf(extension.name) === -1) {
-                    this._glTF.extensionsUsed.push(extension.name);
-                }
-
-                if (extension.required) {
-                    this._glTF.extensionsRequired ||= [];
-                    if (this._glTF.extensionsRequired.indexOf(extension.name) === -1) {
-                        this._glTF.extensionsRequired.push(extension.name);
-                    }
-                }
+                this._addExtensionUsed(extension.name, extension.required);
 
                 this._glTF.extensions ||= {};
                 if (extension.onExporting) {
@@ -523,11 +510,11 @@ export class GLTFExporter {
         if (this._cameras && this._cameras.length) {
             this._glTF.cameras = this._cameras;
         }
-        if (this._bufferViews && this._bufferViews.length) {
-            this._glTF.bufferViews = this._bufferViews;
+        if (this._bufferManager.bufferViews.length) {
+            this._glTF.bufferViews = this._bufferManager.bufferViews;
         }
-        if (this._accessors && this._accessors.length) {
-            this._glTF.accessors = this._accessors;
+        if (this._bufferManager.accessors.length) {
+            this._glTF.accessors = this._bufferManager.accessors;
         }
         if (this._animations && this._animations.length) {
             this._glTF.animations = this._animations;
@@ -582,7 +569,7 @@ export class GLTFExporter {
     private async _generateBinaryAsync(): Promise<Uint8Array<ArrayBuffer>> {
         await this._exportSceneAsync();
         await this._extensionsPreGenerateBinaryAsync();
-        return this._bufferManager.generateBinary(this._bufferViews);
+        return this._bufferManager.generateBinary();
     }
 
     /**
@@ -778,9 +765,9 @@ export class GLTFExporter {
         for (const gltfCamera of gltfCameras) {
             const usedNodes = this._nodesCameraMap.get(gltfCamera);
             if (usedNodes !== undefined) {
-                this._cameras.push(gltfCamera);
+                const cameraIndex = this._add(this._cameras, gltfCamera);
                 for (const node of usedNodes) {
-                    node.camera = this._cameras.length - 1;
+                    node.camera = cameraIndex;
                 }
             }
         }
@@ -854,11 +841,11 @@ export class GLTFExporter {
                 });
 
                 const bufferView = this._bufferManager.createBufferView(inverseBindMatricesData);
-                this._accessors.push(this._bufferManager.createAccessor(bufferView, AccessorType.MAT4, AccessorComponentType.FLOAT, inverseBindMatrices.length));
-                skin.inverseBindMatrices = this._accessors.length - 1;
+                skin.inverseBindMatrices = this._bufferManager.addAccessor(
+                    this._bufferManager.createAccessor(bufferView, AccessorType.MAT4, AccessorComponentType.FLOAT, inverseBindMatrices.length)
+                );
 
-                this._skins.push(skin);
-                const skinIndex = this._skins.length - 1;
+                const skinIndex = this._add(this._skins, skin);
                 for (const skinnedNode of skinnedNodes) {
                     skinnedNode.skin = skinIndex;
                 }
@@ -923,7 +910,7 @@ export class GLTFExporter {
         scene.nodes.push(...(await this._exportNodesAsync(rootNoopNodesRH, noopRH)));
 
         if (scene.nodes.length) {
-            this._scenes.push(scene);
+            this._add(this._scenes, scene);
         }
 
         this._exportAndAssignCameras();
@@ -932,16 +919,45 @@ export class GLTFExporter {
         if (this._babylonScene.animationGroups.length) {
             _GLTFAnimation._CreateNodeAndMorphAnimationFromAnimationGroups(
                 this._babylonScene,
-                this._animations,
+                (animation) => this._add(this._animations, animation),
                 this._nodeMap,
                 this._bufferManager,
-                this._bufferViews,
-                this._accessors,
                 this._animationSampleRate,
                 stateLH.getNodesSet(),
                 this._options.shouldExportAnimation,
                 this._animationGroupMap
             );
+        }
+    }
+
+    /**
+     * Adds an object to one of the document's top-level lists. Every object enters the document here,
+     * except accessors and bufferViews, which BufferManager adds.
+     * @param list The exporter's list for that kind of object, e.g. this._materials
+     * @param item The object to add
+     * @returns the index of the object in the list
+     * @internal
+     */
+    public _add<T>(list: T[], item: T): number {
+        return list.push(item) - 1;
+    }
+
+    /**
+     * Lists an extension in extensionsUsed, and also in extensionsRequired if required. Each name is listed once.
+     * @internal
+     */
+    public _addExtensionUsed(name: string, required = false): void {
+        const glTF = this._glTF;
+        glTF.extensionsUsed ||= [];
+        if (glTF.extensionsUsed.indexOf(name) === -1) {
+            glTF.extensionsUsed.push(name);
+        }
+
+        if (required) {
+            glTF.extensionsRequired ||= [];
+            if (glTF.extensionsRequired.indexOf(name) === -1) {
+                glTF.extensionsRequired.push(name);
+            }
         }
     }
 
@@ -1264,7 +1280,7 @@ export class GLTFExporter {
                 continue;
             }
 
-            const glTFMorphTarget = BuildMorphTargetBuffers(morphTarget, meshes[0], this._bufferManager, this._bufferViews, this._accessors, state.convertToRightHanded);
+            const glTFMorphTarget = BuildMorphTargetBuffers(morphTarget, meshes[0], this._bufferManager, state.convertToRightHanded);
 
             for (const mesh of meshes) {
                 state.bindMorphDataToMesh(mesh, glTFMorphTarget);
@@ -1289,8 +1305,7 @@ export class GLTFExporter {
         const node = await this._createNodeAsync(babylonNode, state);
 
         if (node) {
-            nodeIndex = this._nodes.length;
-            this._nodes.push(node);
+            nodeIndex = this._add(this._nodes, node);
             this._nodeMap.set(babylonNode, nodeIndex);
             state.pushExportedNode(babylonNode);
             parentNodeChildren.push(nodeIndex);
@@ -1311,8 +1326,6 @@ export class GLTFExporter {
                     this._nodeMap,
                     this._nodes,
                     this._bufferManager,
-                    this._bufferViews,
-                    this._accessors,
                     this._animationSampleRate,
                     state.convertToRightHanded,
                     this._options.shouldExportAnimation
@@ -1325,8 +1338,6 @@ export class GLTFExporter {
                         this._nodeMap,
                         this._nodes,
                         this._bufferManager,
-                        this._bufferViews,
-                        this._accessors,
                         this._animationSampleRate,
                         state.convertToRightHanded,
                         this._options.shouldExportAnimation
@@ -1335,11 +1346,11 @@ export class GLTFExporter {
             }
 
             if (runtimeGLTFAnimation.channels.length && runtimeGLTFAnimation.samplers.length) {
-                this._animations.push(runtimeGLTFAnimation);
+                this._add(this._animations, runtimeGLTFAnimation);
             }
             idleGLTFAnimations.forEach((idleGLTFAnimation) => {
                 if (idleGLTFAnimation.channels.length && idleGLTFAnimation.samplers.length) {
-                    this._animations.push(idleGLTFAnimation);
+                    this._add(this._animations, idleGLTFAnimation);
                 }
             });
         }
@@ -1493,8 +1504,7 @@ export class GLTFExporter {
             if (accessorIndex === undefined) {
                 const bufferView = this._bufferManager.createBufferView(indicesToExport);
                 const componentType = is32Bits ? AccessorComponentType.UNSIGNED_INT : AccessorComponentType.UNSIGNED_SHORT;
-                this._accessors.push(this._bufferManager.createAccessor(bufferView, AccessorType.SCALAR, componentType, count, 0));
-                accessorIndex = this._accessors.length - 1;
+                accessorIndex = this._bufferManager.addAccessor(this._bufferManager.createAccessor(bufferView, AccessorType.SCALAR, componentType, count, 0));
                 state.setIndicesAccessor(indices, start, count, offset, flip, accessorIndex);
             }
 
@@ -1531,7 +1541,7 @@ export class GLTFExporter {
             const bufferView = isFloatMatricesIndices ? state.getRemappedBufferView(vertexBuffer._buffer, vertexBuffer)! : state.getVertexBufferView(vertexBuffer._buffer)!;
 
             const byteOffset = vertexBuffer.byteOffset + start * vertexBuffer.byteStride;
-            this._accessors.push(
+            accessorIndex = this._bufferManager.addAccessor(
                 this._bufferManager.createAccessor(
                     bufferView,
                     GetAccessorType(kind, state.hasVertexColorAlpha(vertexBuffer)),
@@ -1542,7 +1552,6 @@ export class GLTFExporter {
                     vertexBufferNormalized // TODO: Find other places where this is needed.
                 )
             );
-            accessorIndex = this._accessors.length - 1;
             state.setVertexAccessor(vertexBuffer, start, count, accessorIndex);
         }
 
@@ -1578,8 +1587,7 @@ export class GLTFExporter {
         }
 
         const mesh: IMesh = { primitives: [] };
-        meshIndex = this._meshes.length;
-        this._meshes.push(mesh);
+        meshIndex = this._add(this._meshes, mesh);
         state.setMesh(babylonMesh, meshIndex);
 
         const indices = babylonMesh.isUnIndexed ? null : babylonMesh.getIndices();
@@ -1612,8 +1620,7 @@ export class GLTFExporter {
                         };
                     }
 
-                    this._materials.push(material);
-                    primitive.material = this._materials.length - 1;
+                    primitive.material = this._add(this._materials, material);
                 } else if (isLinesMesh) {
                     // Special case for LinesMesh
                     const material: IMaterial = {
@@ -1628,8 +1635,7 @@ export class GLTFExporter {
                         };
                     }
 
-                    this._materials.push(material);
-                    primitive.material = this._materials.length - 1;
+                    primitive.material = this._add(this._materials, material);
                 } else {
                     // Material
                     // eslint-disable-next-line no-await-in-loop

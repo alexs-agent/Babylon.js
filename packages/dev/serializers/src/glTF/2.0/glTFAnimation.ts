@@ -235,8 +235,6 @@ export class _GLTFAnimation {
      * @param nodeMap
      * @param nodes
      * @param bufferManager
-     * @param bufferViews
-     * @param accessors
      * @param animationSampleRate
      * @param useRightHanded
      * @param shouldExportAnimation
@@ -248,8 +246,6 @@ export class _GLTFAnimation {
         nodeMap: Map<Node, number>,
         nodes: INode[],
         bufferManager: BufferManager,
-        bufferViews: IBufferView[],
-        accessors: IAccessor[],
         animationSampleRate: number,
         useRightHanded: boolean,
         shouldExportAnimation?: (animation: Animation) => boolean
@@ -277,8 +273,6 @@ export class _GLTFAnimation {
                             animationInfo.animationChannelTargetPath,
                             nodeMap,
                             bufferManager,
-                            bufferViews,
-                            accessors,
                             animationInfo.useQuaternion,
                             animationSampleRate,
                             useRightHanded
@@ -301,8 +295,6 @@ export class _GLTFAnimation {
      * @param nodeMap
      * @param nodes
      * @param bufferManager
-     * @param bufferViews
-     * @param accessors
      * @param animationSampleRate
      * @param useRightHanded
      * @param shouldExportAnimation
@@ -314,8 +306,6 @@ export class _GLTFAnimation {
         nodeMap: Map<Node, number>,
         nodes: INode[],
         bufferManager: BufferManager,
-        bufferViews: IBufferView[],
-        accessors: IAccessor[],
         animationSampleRate: number,
         useRightHanded: boolean,
         shouldExportAnimation?: (animation: Animation) => boolean
@@ -368,8 +358,6 @@ export class _GLTFAnimation {
                                 animationInfo.animationChannelTargetPath,
                                 nodeMap,
                                 bufferManager,
-                                bufferViews,
-                                accessors,
                                 animationInfo.useQuaternion,
                                 animationSampleRate,
                                 useRightHanded,
@@ -389,12 +377,10 @@ export class _GLTFAnimation {
      * @internal
      * Create node and morph animations from the animation groups
      * @param babylonScene
-     * @param glTFAnimations
+     * @param addAnimation adds an animation to the glTF document and returns its index
      * @param nodeMap
      * @param nodes
      * @param bufferManager
-     * @param bufferViews
-     * @param accessors
      * @param animationSampleRate
      * @param leftHandedNodes nodes that require right-handed conversion
      * @param shouldExportAnimation optional animation filter
@@ -402,11 +388,9 @@ export class _GLTFAnimation {
      */
     public static _CreateNodeAndMorphAnimationFromAnimationGroups(
         babylonScene: Scene,
-        glTFAnimations: IAnimation[],
+        addAnimation: (animation: IAnimation) => number,
         nodeMap: Map<Node, number>,
         bufferManager: BufferManager,
-        bufferViews: IBufferView[],
-        accessors: IAccessor[],
         animationSampleRate: number,
         leftHandedNodes: Set<Node>,
         shouldExportAnimation?: (animation: Animation) => boolean,
@@ -449,8 +433,6 @@ export class _GLTFAnimation {
                                     animationInfo.animationChannelTargetPath,
                                     nodeMap,
                                     bufferManager,
-                                    bufferViews,
-                                    accessors,
                                     animationInfo.useQuaternion,
                                     animationSampleRate,
                                     convertToRightHanded
@@ -546,8 +528,6 @@ export class _GLTFAnimation {
                             animationInfo.animationChannelTargetPath,
                             nodeMap,
                             bufferManager,
-                            bufferViews,
-                            accessors,
                             animationInfo.useQuaternion,
                             animationSampleRate,
                             false,
@@ -556,8 +536,8 @@ export class _GLTFAnimation {
                     }
                 });
                 if (glTFAnimation.channels.length && glTFAnimation.samplers.length) {
-                    animationGroupMap?.set(animationGroup, glTFAnimations.length);
-                    glTFAnimations.push(glTFAnimation);
+                    const animationIndex = addAnimation(glTFAnimation);
+                    animationGroupMap?.set(animationGroup, animationIndex);
                 }
             }
         }
@@ -572,8 +552,6 @@ export class _GLTFAnimation {
         animationChannelTargetPath: AnimationChannelTargetPath,
         nodeMap: Map<Node, number>,
         bufferManager: BufferManager,
-        bufferViews: IBufferView[],
-        accessors: IAccessor[],
         useQuaternion: boolean,
         animationSampleRate: number,
         convertToRightHanded: boolean,
@@ -616,8 +594,7 @@ export class _GLTFAnimation {
                 min: [animationData.inputsMin],
                 max: [animationData.inputsMax],
             });
-            accessors.push(accessor);
-            keyframeAccessorIndex = accessors.length - 1;
+            keyframeAccessorIndex = bufferManager.addAccessor(accessor);
 
             // Perform conversions on keyed values while also building their buffer.
             const rotationQuaternion = new Quaternion();
@@ -662,8 +639,7 @@ export class _GLTFAnimation {
             // Create buffer view and accessor for keyed values.
             bufferView = bufferManager.createBufferView(outputData);
             accessor = bufferManager.createAccessor(bufferView, dataAccessorType, AccessorComponentType.FLOAT, animationData.outputs.length);
-            accessors.push(accessor);
-            dataAccessorIndex = accessors.length - 1;
+            dataAccessorIndex = bufferManager.addAccessor(accessor);
 
             // create sampler
             animationSampler = {

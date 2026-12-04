@@ -63,10 +63,12 @@ export class KHR_draco_mesh_compression implements IGLTFExporterExtensionV2 {
     public dispose() {}
 
     /** @internal */
-    public postExportMeshPrimitive(primitive: IMeshPrimitive, bufferManager: BufferManager, accessors: IAccessor[]): void {
+    public postExportMeshPrimitive(primitive: IMeshPrimitive, bufferManager: BufferManager): void {
         if (!this.enabled) {
             return;
         }
+
+        const accessors = bufferManager.accessors;
 
         if (primitive.mode !== MeshPrimitiveMode.TRIANGLES && primitive.mode !== MeshPrimitiveMode.TRIANGLE_STRIP) {
             Logger.Warn("Cannot compress primitive with mode " + primitive.mode + ".");

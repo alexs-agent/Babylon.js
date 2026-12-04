@@ -316,9 +316,7 @@ export class GLTFMaterialExporter {
 
         await this._finishMaterialAsync(material, babylonStandardMaterial);
 
-        const materials = this._exporter._materials;
-        materials.push(material);
-        return materials.length - 1;
+        return this._exporter._add(this._exporter._materials, material);
     }
 
     private async _finishMaterialAsync(glTFMaterial: IMaterial, babylonMaterial: Material): Promise<void> {
@@ -897,9 +895,7 @@ export class GLTFMaterialExporter {
         await this._setMetallicRoughnessPbrMaterialAsync(metallicRoughness, babylonPBRMaterial, glTFMaterial, glTFPbrMetallicRoughness, hasUVs);
         await this._finishMaterialAsync(glTFMaterial, babylonPBRMaterial);
 
-        const materials = this._exporter._materials;
-        materials.push(glTFMaterial);
-        return materials.length - 1;
+        return this._exporter._add(this._exporter._materials, glTFMaterial);
     }
 
     private async _setMetallicRoughnessPbrMaterialAsync(
@@ -1043,9 +1039,7 @@ export class GLTFMaterialExporter {
         await this._setMetallicRoughnessPbrMaterialAsync(metallicRoughness, babylonOpenPBRMaterial, glTFMaterial, glTFPbrMetallicRoughness, hasUVs);
         await this._finishMaterialAsync(glTFMaterial, babylonOpenPBRMaterial);
 
-        const materials = this._exporter._materials;
-        materials.push(glTFMaterial);
-        return materials.length - 1;
+        return this._exporter._add(this._exporter._materials, glTFMaterial);
     }
 
     public async exportTextureAsync(babylonTexture: BaseTexture, overrideId: Nullable<number | string> = null): Promise<Nullable<ITextureInfo>> {
@@ -1135,17 +1129,14 @@ export class GLTFMaterialExporter {
             this._exporter._imageData[fileName] = imageData; // Save image data to be written to file later
         }
 
-        images.push(image);
-
-        return images.length - 1;
+        return this._exporter._add(this._exporter._images, image);
     }
 
     private _exportTextureInfo(imageIndex: number, samplerIndex: number, coordinatesIndex?: number): ITextureInfo {
         const textures = this._exporter._textures;
         let textureIndex = textures.findIndex((t) => t.sampler == samplerIndex && t.source === imageIndex);
         if (textureIndex === -1) {
-            textureIndex = textures.length;
-            textures.push({
+            textureIndex = this._exporter._add(this._exporter._textures, {
                 source: imageIndex,
                 sampler: samplerIndex,
             });
@@ -1170,7 +1161,6 @@ export class GLTFMaterialExporter {
             return samplerIndex;
         }
 
-        samplers.push(sampler);
-        return samplers.length - 1;
+        return this._exporter._add(this._exporter._samplers, sampler);
     }
 }

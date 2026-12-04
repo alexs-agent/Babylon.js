@@ -29,6 +29,11 @@ export class BufferManager {
     public readonly accessors: IAccessor[] = [];
 
     /**
+     * The bufferViews of the glTF document, in index order. Filled by generateBinary.
+     */
+    public readonly bufferViews: IBufferView[] = [];
+
+    /**
      * Maps a bufferView to its data
      */
     private _bufferViewToData: Map<IBufferView, TypedArrayForglTF> = new Map<IBufferView, TypedArrayForglTF>();
@@ -45,10 +50,9 @@ export class BufferManager {
 
     /**
      * Generates a binary buffer from the stored bufferViews. Also populates the bufferViews list.
-     * @param bufferViews The list of bufferViews to be populated while writing the binary
      * @returns The binary buffer
      */
-    public generateBinary(bufferViews: IBufferView[]): Uint8Array<ArrayBuffer> {
+    public generateBinary(): Uint8Array<ArrayBuffer> {
         // Construct a DataWriter with the total byte length to prevent resizing
         let totalByteLength = 0;
         this._bufferViewToData.forEach((data) => {
@@ -62,9 +66,7 @@ export class BufferManager {
         // Fill in the bufferViews list and missing bufferView index references while writing the binary
         for (const bufferView of orderedBufferViews) {
             bufferView.byteOffset = dataWriter.byteOffset;
-            bufferViews.push(bufferView);
-
-            const bufferViewIndex = bufferViews.length - 1;
+            const bufferViewIndex = this._addBufferView(bufferView);
             const properties = this.getPropertiesWithBufferView(bufferView);
             for (const object of properties) {
                 object.bufferView = bufferViewIndex;
@@ -138,6 +140,15 @@ export class BufferManager {
      */
     public addAccessor(accessor: IAccessor): number {
         return this.accessors.push(accessor) - 1;
+    }
+
+    /**
+     * Adds a bufferView to the glTF document. Private, because bufferView order is only decided in generateBinary.
+     * @param bufferView The bufferView
+     * @returns the index of the bufferView in the document
+     */
+    private _addBufferView(bufferView: IBufferView): number {
+        return this.bufferViews.push(bufferView) - 1;
     }
 
     /**

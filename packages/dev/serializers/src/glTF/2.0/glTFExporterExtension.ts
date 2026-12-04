@@ -1,4 +1,4 @@
-import { type IMeshPrimitive, type INode, type IMaterial, type ITextureInfo, type IAccessor } from "babylonjs-gltf2interface";
+import { type IMeshPrimitive, type INode, type IMaterial, type ITextureInfo } from "babylonjs-gltf2interface";
 import { type Node } from "core/node";
 import { type Nullable } from "core/types";
 
@@ -29,10 +29,9 @@ export interface IGLTFExporterExtensionV2 extends IGLTFExporterExtension, IDispo
     /**
      * Define this method to get notified when a primitive is created
      * @param primitive glTF mesh primitive
-     * @param bufferManager Buffer manager
-     * @param accessors List of glTF accessors
+     * @param bufferManager Buffer manager, which also holds the glTF accessors
      */
-    postExportMeshPrimitive?(primitive: IMeshPrimitive, bufferManager: BufferManager, accessors: IAccessor[]): void;
+    postExportMeshPrimitive?(primitive: IMeshPrimitive, bufferManager: BufferManager): void;
 
     /**
      * Define this method to modify the default behavior when exporting a node

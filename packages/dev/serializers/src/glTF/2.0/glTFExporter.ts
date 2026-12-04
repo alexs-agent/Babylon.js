@@ -228,7 +228,6 @@ export class GLTFExporter {
     };
 
     public readonly _animations: IAnimation[] = [];
-    public readonly _bufferViews: IBufferView[] = [];
     public readonly _cameras: ICamera[] = [];
     public readonly _images: IImage[] = [];
     public readonly _materials: IMaterial[] = [];
@@ -372,7 +371,7 @@ export class GLTFExporter {
             const extension = this._extensions[name];
 
             if (extension.postExportMeshPrimitive) {
-                extension.postExportMeshPrimitive(primitive, this._bufferManager, this._bufferManager.accessors);
+                extension.postExportMeshPrimitive(primitive, this._bufferManager);
             }
         }
     }
@@ -511,8 +510,8 @@ export class GLTFExporter {
         if (this._cameras && this._cameras.length) {
             this._glTF.cameras = this._cameras;
         }
-        if (this._bufferViews && this._bufferViews.length) {
-            this._glTF.bufferViews = this._bufferViews;
+        if (this._bufferManager.bufferViews.length) {
+            this._glTF.bufferViews = this._bufferManager.bufferViews;
         }
         if (this._bufferManager.accessors.length) {
             this._glTF.accessors = this._bufferManager.accessors;
@@ -570,7 +569,7 @@ export class GLTFExporter {
     private async _generateBinaryAsync(): Promise<Uint8Array<ArrayBuffer>> {
         await this._exportSceneAsync();
         await this._extensionsPreGenerateBinaryAsync();
-        return this._bufferManager.generateBinary(this._bufferViews);
+        return this._bufferManager.generateBinary();
     }
 
     /**
@@ -766,7 +765,7 @@ export class GLTFExporter {
         for (const gltfCamera of gltfCameras) {
             const usedNodes = this._nodesCameraMap.get(gltfCamera);
             if (usedNodes !== undefined) {
-                const cameraIndex = this._addCamera(gltfCamera);
+                const cameraIndex = this._add(this._cameras, gltfCamera);
                 for (const node of usedNodes) {
                     node.camera = cameraIndex;
                 }
@@ -846,7 +845,7 @@ export class GLTFExporter {
                     this._bufferManager.createAccessor(bufferView, AccessorType.MAT4, AccessorComponentType.FLOAT, inverseBindMatrices.length)
                 );
 
-                const skinIndex = this._addSkin(skin);
+                const skinIndex = this._add(this._skins, skin);
                 for (const skinnedNode of skinnedNodes) {
                     skinnedNode.skin = skinIndex;
                 }
@@ -911,7 +910,7 @@ export class GLTFExporter {
         scene.nodes.push(...(await this._exportNodesAsync(rootNoopNodesRH, noopRH)));
 
         if (scene.nodes.length) {
-            this._addScene(scene);
+            this._add(this._scenes, scene);
         }
 
         this._exportAndAssignCameras();
@@ -920,7 +919,7 @@ export class GLTFExporter {
         if (this._babylonScene.animationGroups.length) {
             _GLTFAnimation._CreateNodeAndMorphAnimationFromAnimationGroups(
                 this._babylonScene,
-                this._addAnimation,
+                (animation) => this._add(this._animations, animation),
                 this._nodeMap,
                 this._bufferManager,
                 this._animationSampleRate,
@@ -931,60 +930,16 @@ export class GLTFExporter {
         }
     }
 
-    // Objects enter the document's top-level lists through these helpers. Each returns the new object's index.
-    // Accessors and buffer views live in BufferManager: addAccessor adds accessors, and generateBinary adds buffer views.
-
     /**
-     * An arrow function, so the same function can be passed to the animation code as a callback.
+     * Adds an object to one of the document's top-level lists. Every object enters the document here,
+     * except accessors and bufferViews, which BufferManager adds.
+     * @param list The exporter's list for that kind of object, e.g. this._materials
+     * @param item The object to add
+     * @returns the index of the object in the list
      * @internal
      */
-    public readonly _addAnimation = (animation: IAnimation): number => {
-        return this._animations.push(animation) - 1;
-    };
-
-    /** @internal */
-    public _addCamera(camera: ICamera): number {
-        return this._cameras.push(camera) - 1;
-    }
-
-    /** @internal */
-    public _addImage(image: IImage): number {
-        return this._images.push(image) - 1;
-    }
-
-    /** @internal */
-    public _addMaterial(material: IMaterial): number {
-        return this._materials.push(material) - 1;
-    }
-
-    /** @internal */
-    public _addMesh(mesh: IMesh): number {
-        return this._meshes.push(mesh) - 1;
-    }
-
-    /** @internal */
-    public _addNode(node: INode): number {
-        return this._nodes.push(node) - 1;
-    }
-
-    /** @internal */
-    public _addSampler(sampler: ISampler): number {
-        return this._samplers.push(sampler) - 1;
-    }
-
-    /** @internal */
-    public _addScene(scene: IScene): number {
-        return this._scenes.push(scene) - 1;
-    }
-
-    /** @internal */
-    public _addSkin(skin: ISkin): number {
-        return this._skins.push(skin) - 1;
-    }
-
-    /** @internal */
-    public _addTexture(texture: ITexture): number {
-        return this._textures.push(texture) - 1;
+    public _add<T>(list: T[], item: T): number {
+        return list.push(item) - 1;
     }
 
     /**
@@ -1350,7 +1305,7 @@ export class GLTFExporter {
         const node = await this._createNodeAsync(babylonNode, state);
 
         if (node) {
-            nodeIndex = this._addNode(node);
+            nodeIndex = this._add(this._nodes, node);
             this._nodeMap.set(babylonNode, nodeIndex);
             state.pushExportedNode(babylonNode);
             parentNodeChildren.push(nodeIndex);
@@ -1391,11 +1346,11 @@ export class GLTFExporter {
             }
 
             if (runtimeGLTFAnimation.channels.length && runtimeGLTFAnimation.samplers.length) {
-                this._addAnimation(runtimeGLTFAnimation);
+                this._add(this._animations, runtimeGLTFAnimation);
             }
             idleGLTFAnimations.forEach((idleGLTFAnimation) => {
                 if (idleGLTFAnimation.channels.length && idleGLTFAnimation.samplers.length) {
-                    this._addAnimation(idleGLTFAnimation);
+                    this._add(this._animations, idleGLTFAnimation);
                 }
             });
         }
@@ -1632,7 +1587,7 @@ export class GLTFExporter {
         }
 
         const mesh: IMesh = { primitives: [] };
-        meshIndex = this._addMesh(mesh);
+        meshIndex = this._add(this._meshes, mesh);
         state.setMesh(babylonMesh, meshIndex);
 
         const indices = babylonMesh.isUnIndexed ? null : babylonMesh.getIndices();
@@ -1665,7 +1620,7 @@ export class GLTFExporter {
                         };
                     }
 
-                    primitive.material = this._addMaterial(material);
+                    primitive.material = this._add(this._materials, material);
                 } else if (isLinesMesh) {
                     // Special case for LinesMesh
                     const material: IMaterial = {
@@ -1680,7 +1635,7 @@ export class GLTFExporter {
                         };
                     }
 
-                    primitive.material = this._addMaterial(material);
+                    primitive.material = this._add(this._materials, material);
                 } else {
                     // Material
                     // eslint-disable-next-line no-await-in-loop
